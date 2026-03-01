@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Student Records (Live)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 18px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    input { margin: 4px; padding: 6px; }
+    button { padding: 6px 10px; margin: 4px; }
+    .row { margin-top: 8px; }
+    .status { margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h2>Student Records (WebSocket Live)</h2>
+
+  <div class="row">
+    <button onclick="sendList()">List</button>
+    <button onclick="sendSort('id')">Sort by ID</button>
+    <button onclick="sendSort('name')">Sort by Name</button>
+  </div>
+
+  <h3>CRUD</h3>
+  <div class="row">
+    <input id="id" placeholder="id" type="number"/>
+    <input id="name" placeholder="name"/>
+    <input id="age" placeholder="age" type="number"/>
+    <input id="grade" placeholder="grade"/>
+  </div>
+  <div class="row">
+    <button onclick="createStudent()">Create</button>
+    <button onclick="updateStudent()">Update</button>
+    <button onclick="deleteStudent()">Delete</button>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Age</th><th>Grade</th></tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+<script>
+  const statusEl = document.getElementById("status");
+  const tbody = document.getElementById("tbody");
+
+  const ws = new WebSocket("ws://localhost:9002");
+
+  ws.onopen = () => {
+    statusEl.textContent = "Connected to ws://localhost:9002";
+    sendList();
+  };
+
+  ws.onclose = () => statusEl.textContent = "Disconnected";
+  ws.onerror = () => statusEl.textContent = "WebSocket error";
+
+  ws.onmessage = (event) => {
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+    if (msg.type === "DATA_UPDATE" && Array.isArray(msg.students)) {
+      render(msg.students);
+    }
+  };
+
+  function render(students) {
+    tbody.innerHTML = "";
+    for (const s of students) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${s.id}</td><td>${s.name}</td><td>${s.age}</td><td>${s.grade}</td>`;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function getForm() {
+    return {
+      id: parseInt(document.getElementById("id").value),
+      name: document.getElementById("name").value,
+      age: parseInt(document.getElementById("age").value),
+      grade: document.getElementById("grade").value
+    };
+  }
+
+  function send(jsonObj) {
+    ws.send(JSON.stringify(jsonObj));
+  }
+
+  function sendList() { send({action:"LIST"}); }
+  function sendSort(by) { send({action:"SORT", by}); }
+
+  function createStudent() {
+    const s = getForm();
+    send({ action:"CREATE", student:s });
+  }
+
+  function updateStudent() {
+    const s = getForm();
+    send({ action:"UPDATE", id:s.id, student:s });
+  }
+
+  function deleteStudent() {
+    const s = getForm();
+    send({ action:"DELETE", id:s.id });
+  }
+</script>
+</body>
+</html>
